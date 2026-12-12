@@ -1,0 +1,59 @@
+# Gold (XAUUSD) trading system configuration
+
+data:
+  file: data/XAUUSD_H1.csv     # MT5: View > Symbols > XAUUSD > Bars > H1 > Export
+  point: 0.01                   # MT5 point size for XAUUSD (0.01 at most brokers)
+  default_spread: null          # USD; only used if the file has no spread column
+
+account:
+  starting_equity: 10000        # USD
+
+risk:
+  risk_per_trade: 0.005         # 0.5% per trade
+  max_daily_loss: 0.02          # 2% daily stop
+  max_drawdown: 0.15            # kill switch at 15% from peak
+  max_spread: 0.60              # USD
+  contract_size: 100            # oz per lot (check your broker's contract spec)
+  min_lot: 0.01
+  lot_step: 0.01
+  max_lot: 5.0
+  blocked_hours_utc: [21, 22]   # rollover hours
+
+costs:
+  commission_per_lot_side: 3.5  # USD (0 for most "standard" accounts: spread only)
+  slippage: 0.05                # USD per oz per side
+  swap_long_per_lot: -6.0       # USD per lot per night (check your broker)
+  swap_short_per_lot: 2.0
+
+validation:
+  folds: 6
+  is_ratio: 0.7
+  warmup_bars: 300
+  min_is_trades: 20
+  gates:
+    min_oos_trades: 30
+    min_profit_factor: 1.2
+    max_drawdown: 0.20
+    mc_dd95_max: 0.25
+    min_profitable_folds: 0.5
+
+paper:
+  journal: reports/paper_journal.jsonl
+  state: reports/paper_state.json
+
+desk:                           # AI trading desk (needs Anthropic API credentials)
+  llm:
+    model: claude-opus-5-5
+    analyst_effort: medium
+    decision_effort: high
+    max_searches: 6             # web searches per analyst per cycle
+  rules:
+    min_confidence: 60
+    min_reward_risk: 1.5
+    sl_atr_min: 0.5
+    sl_atr_max: 4.0
+    event_blackout_minutes: 60  # no entries within 60 min of high-impact events
+    max_bar_age_minutes: 120    # refuse stale data
+    require_quant_agreement: false
+    require_risk_officer_approval: true
+  quant_params: {}              # e.g. donchian_breakout: {entry: 55, exit: 10, trend_ema: 200, sl_atr: 3, tp_atr: 4}
