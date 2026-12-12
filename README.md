@@ -17,8 +17,24 @@ Sistem research + paper trading untuk emas, mengikut idea "jabatan" dalam post t
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q          # patut keluar: 31 passed
+python -m pytest -q          # patut keluar: 33 passed
 ```
+
+## Keputusan atas data emas sebenar (Dis 2026)
+
+Data: XAUUSD per minit 2011-11 hingga 2024-01 ([Pcitycrypto/xauusd](https://huggingface.co/datasets/Pcitycrypto/xauusd), CC-BY-4.0), ditukar kepada H1 dengan `tools/minute_to_h1.py`, spread tetap 0.30 USD.
+Research dijalankan atas data sebelum 2022. Data 2022–2024 disimpan sebagai **holdout** dan belum disentuh.
+
+| Strategi | Verdict | Trade OOS | Profit factor | Return | Max DD |
+|---|---|---|---|---|---|
+| tsmom | FAIL | 41 | 1.18 | 0.8% | 2.2% |
+| session_breakout | FAIL | 622 | 1.02 | 3.4% | 15.2% |
+| donchian_breakout | FAIL | 358 | 0.86 | -12.3% | 22.3% |
+| rsi_reversion | FAIL | 174 | 0.76 | -4.6% | 7.1% |
+| ema_trend | FAIL | 383 | 0.75 | -19.4% | 19.4% |
+
+**Tiada strategi berkod yang lulus.** Jangan trade mana-mana strategi ni dengan duit sebenar. Holdout hanya patut diuji
+(`python cli.py holdout --strategy X --params '...'`) bila ada strategi yang lulus `validate`, dan diuji sekali sahaja.
 
 ## Langkah 2: Ambil data XAUUSD sebenar daripada MT5
 

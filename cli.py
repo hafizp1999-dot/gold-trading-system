@@ -32,6 +32,44 @@ def _bars(cfg, path=None):
     return load_bars(path or d["file"], d.get("point", 0.01), d.get("default_spread"))
 
 
+def _research_bars(cfg, path=None):
+    """Data used for research/validation: everything BEFORE the holdout start.
+    The holdout period is touched only by the `holdout` command."""
+    df = _bars(cfg, path)
+    hs = cfg["validation"].get("holdout_start")
+    if hs:
+        df = df[df.index < pd.Timestamp(hs)]
+        print(f"(research data ends before holdout {hs}: {len(df)} bars)")
+    return df
+
+
+def cmd_holdout(cfg, a):
+    hs = cfg["validation"].get("holdout_start")
+    if not hs:
+        sys.exit("Set validation.holdout_start in config.yaml first.")
+    full = _bars(cfg, a.data)
+    spec = get_strategy(a.strategy)
+    p = json.loads(a.params)
+    eq0 = cfg["account"]["starting_equity"]
+    start = full.index.searchsorted(pd.Timestamp(hs))
+    warm = cfg["validation"]["warmup_bars"] * 10
+    df = full.iloc[max(0, start - warm):]
+    sig = spec.fn(df, p)
+    sig.iloc[: start - max(0, start - warm), sig.columns.get_loc("signal")] = 0
+    res = run_backtest(df, sig, p, eq0, risk_config(cfg), cost_config(cfg))
+    eq = res.equity.iloc[start - max(0, start - warm):]
+    m = compute_metrics(res.trades, eq, eq0)
+    print(f"\nHOLDOUT {spec.name} {p} from {hs} (never used in research)")
+    _print_metrics(m)
+    g = gates(cfg)
+    ok = m["profit_factor"] >= g.min_profit_factor and m["max_drawdown"] <= g.max_drawdown and m["net_profit"] > 0
+    print(f"\nHOLDOUT VERDICT: {'PASS' if ok else 'FAIL'} (PF >= {g.min_profit_factor}, DD <= {g.max_drawdown:.0%}, profit > 0)")
+    out = write_report(Path("reports") / f"holdout_{spec.name}.html", f"Holdout: {spec.name}", m, eq, res.trades,
+                       notes=[f"Fixed parameters chosen on data before {hs}. Run once; re-running after changes "
+                              "turns the holdout into in-sample data."])
+    print(f"report: {out}")
+
+
 def _print_metrics(m):
     for k, v in m.items():
         if k in ("return_pct", "cagr", "max_drawdown", "win_rate"):
@@ -73,7 +111,7 @@ def _validate(cfg, df, name, quiet=False):
 
 
 def cmd_validate(cfg, a):
-    df = _bars(cfg, a.data)
+    df = _research_bars(cfg, a.data)
     spec, wf, mc, g = _validate(cfg, df, a.strategy)
     print(f"\nWALK-FORWARD {spec.name}: out-of-sample results only")
     print(wf["folds"][["fold", "oos_start", "params", "oos_trades", "oos_pf", "oos_return", "oos_dd"]]
@@ -96,7 +134,7 @@ def cmd_validate(cfg, a):
 
 
 def cmd_research(cfg, a):
-    df = _bars(cfg, a.data)
+    df = _research_bars(cfg, a.data)
     rows = []
     for name in STRATEGIES:
         print(f"validating {name} ...", flush=True)
@@ -187,6 +225,7 @@ def main(argv=None):
     b = sub.add_parser("backtest"); b.add_argument("--strategy", required=True); b.add_argument("--params", required=True)
     v = sub.add_parser("validate"); v.add_argument("--strategy", required=True)
     sub.add_parser("research")
+    ho = sub.add_parser("holdout"); ho.add_argument("--strategy", required=True); ho.add_argument("--params", required=True)
     pp = sub.add_parser("paper")
     pp.add_argument("--strategy", required=True); pp.add_argument("--params")
     pp.add_argument("--replay"); pp.add_argument("--from", dest="start")
@@ -201,7 +240,7 @@ def main(argv=None):
     cfg = load_config(a.config)
     {"check": cmd_check, "backtest": cmd_backtest, "validate": cmd_validate,
      "research": cmd_research, "paper": cmd_paper,
-     "desk": cmd_desk, "desk-status": cmd_desk_status}[a.cmd](cfg, a)
+     "desk": cmd_desk, "holdout": cmd_holdout, "desk-status": cmd_desk_status}[a.cmd](cfg, a)
 
 
 if __name__ == "__main__":

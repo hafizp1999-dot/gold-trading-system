@@ -17,7 +17,7 @@ risk:
   min_lot: 0.01
   lot_step: 0.01
   max_lot: 5.0
-  blocked_hours_utc: [21, 22]   # rollover hours
+  blocked_hours_utc: [23, 0, 1]  # hours in the DATA's clock (MT5 = broker server time): rollover / thin market
 
 costs:
   commission_per_lot_side: 3.5  # USD (0 for most "standard" accounts: spread only)
@@ -26,6 +26,7 @@ costs:
   swap_short_per_lot: 2.0
 
 validation:
+  holdout_start: "2022-01-01"   # research never sees data from here; test once with `holdout`
   folds: 6
   is_ratio: 0.7
   warmup_bars: 300
